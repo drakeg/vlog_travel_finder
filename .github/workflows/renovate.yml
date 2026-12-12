@@ -13,15 +13,23 @@ jobs:
   renovate_github:
     name: Renovate (GitHub)
     runs-on: ubuntu-latest
+    env:
+      RENOVATE_TOKEN: ${{ secrets.RENOVATE_GITHUB_TOKEN }}
     steps:
+      - name: Report missing optional credentials
+        if: env.RENOVATE_TOKEN == ''
+        run: echo '::warning::Renovate not run; configure RENOVATE_GITHUB_TOKEN to enable this integration.'
+
       - name: Checkout
+        if: env.RENOVATE_TOKEN != ''
         uses: actions/checkout@v7
 
       - name: Run Renovate
+        if: env.RENOVATE_TOKEN != ''
         uses: renovatebot/github-action@v48.0.2
         with:
           configurationFile: renovate.json
-          token: ${{ secrets.RENOVATE_GITHUB_TOKEN }}
+          token: ${{ env.RENOVATE_TOKEN }}
         env:
           RENOVATE_PLATFORM: github
           LOG_LEVEL: info
@@ -29,15 +37,23 @@ jobs:
   renovate_gitea:
     name: Renovate (Gitea)
     runs-on: ubuntu-latest
+    env:
+      RENOVATE_TOKEN: ${{ secrets.RENOVATE_GITEA_TOKEN }}
     steps:
+      - name: Report missing optional credentials
+        if: env.RENOVATE_TOKEN == ''
+        run: echo '::warning::Renovate not run; configure RENOVATE_GITEA_TOKEN to enable this integration.'
+
       - name: Checkout
+        if: env.RENOVATE_TOKEN != ''
         uses: actions/checkout@v7
 
       - name: Run Renovate
+        if: env.RENOVATE_TOKEN != ''
         uses: renovatebot/github-action@v48.0.2
         with:
           configurationFile: renovate.json
-          token: ${{ secrets.RENOVATE_GITEA_TOKEN }}
+          token: ${{ env.RENOVATE_TOKEN }}
         env:
           RENOVATE_PLATFORM: gitea
           RENOVATE_ENDPOINT: https://gitea.srv778848.hstgr.cloud/
