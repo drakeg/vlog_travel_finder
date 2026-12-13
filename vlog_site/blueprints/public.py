@@ -217,9 +217,9 @@ def places() -> str:
             )
         )
     if city:
-        stmt = stmt.where(Place.city == city)
+        stmt = stmt.where(Place.city.ilike(city))
     if state:
-        stmt = stmt.where(Place.state == state)
+        stmt = stmt.where(Place.state.ilike(state))
     if category_id:
         stmt = stmt.where(Place.category_id == category_id)
     if vlog_status == "featured":
