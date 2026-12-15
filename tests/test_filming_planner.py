@@ -127,6 +127,38 @@ def test_live_discovery_controls_render(client):
     assert b'id="nearLon"' in response.data
 
 
+def test_geocoding_requires_consent_and_is_disabled_by_default(client):
+    client.post("/register", data={"email": "geo-disabled@example.com", "password": "pw123456", "confirm": "pw123456"}, follow_redirects=True)
+    assert client.get("/filming-planner/geocode?location=Ellijay").status_code == 400
+    response = client.get("/filming-planner/geocode?location=Ellijay&consent=1")
+    assert response.status_code == 503
+    assert "disabled" in response.get_json()["error"]
+
+
+def test_geocoding_uses_explicit_consent_and_fills_attributable_matches(client, app, monkeypatch):
+    from vlog_site.blueprints import filming
+    app.config.update(FILMING_GEOCODING_ENABLED=True, FILMING_GEOCODING_URL="https://geo.example.test/search")
+    client.post("/register", data={"email": "geo-user@example.com", "password": "pw123456", "confirm": "pw123456"}, follow_redirects=True)
+    observed = []
+    def fake_geocode(query, **kwargs):
+        observed.append((query, kwargs))
+        return [{"name": "Ellijay, Georgia", "latitude": 34.69, "longitude": -84.48,
+                 "source": "OpenStreetMap contributors", "osm_url": "https://www.openstreetmap.org/node/3"}]
+    monkeypatch.setattr(filming, "geocode_location", fake_geocode)
+    response = client.get("/filming-planner/geocode?location=Ellijay%2C%20Georgia&consent=1")
+    assert response.status_code == 200
+    assert response.get_json()["matches"][0]["source"] == "OpenStreetMap contributors"
+    assert observed[0][0] == "Ellijay, Georgia"
+    assert observed[0][1]["endpoint"] == "https://geo.example.test/search"
+
+
+def test_geocoding_controls_render(client):
+    response = client.get("/filming-planner")
+    assert response.status_code == 200
+    assert b'id="geocodeConsent"' in response.data
+    assert b'id="geocodeButton"' in response.data
+
+
 def test_filming_resolve_location_requires_login(client):
     response = client.get("/filming-planner/resolve-location?location=Test%20Place")
     assert response.status_code == 401
