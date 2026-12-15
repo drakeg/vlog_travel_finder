@@ -204,6 +204,15 @@ def test_places_ok(client):
     assert resp.status_code == 200
 
 
+def test_places_city_and_state_filters_are_case_insensitive(client, seeded_content):
+    response = client.get("/places?city=testVILLE&state=ts")
+
+    assert response.status_code == 200
+    body = response.get_data(as_text=True)
+    assert "Test Place" in body
+    assert "Showing 1–1 of 1 matches" in body
+
+
 def test_about_ok(client):
     resp = client.get("/about")
     assert resp.status_code == 200
