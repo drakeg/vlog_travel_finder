@@ -8,10 +8,17 @@ from __future__ import annotations
 
 import json
 import math
+import threading
+import time
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 MAX_BYTES = 256 * 1024
+CACHE_SECONDS = 15 * 60
+MIN_QUERY_SPACING_SECONDS = 1
+_CACHE: dict[tuple, tuple[float, list[dict]]] = {}
+_LOCK = threading.Lock()
+_LAST_QUERY_AT: float | None = None
 
 
 class GeocodingUnavailable(RuntimeError):
@@ -62,6 +69,7 @@ def geocode_location(query: str, *, endpoint: str, user_agent: str) -> list[dict
     No caching/rate limits here: deployment-wide quotas must be enforced at a
     shared proxy before this adapter is connected to user-facing routes.
     """
+    global _LAST_QUERY_AT
     if not isinstance(query, str) or not 3 <= len(query.strip()) <= 160:
         raise ValueError("Location must contain 3–160 characters")
     if any(ord(char) < 32 for char in query):
@@ -75,6 +83,15 @@ def geocode_location(query: str, *, endpoint: str, user_agent: str) -> list[dict
         raise GeocodingUnavailable("Geocoder requires HTTPS or a loopback service")
     if not user_agent or not user_agent.strip():
         raise GeocodingUnavailable("An identifying User-Agent is required")
+    key = (endpoint, query.strip().casefold())
+    now = time.monotonic()
+    with _LOCK:
+        cached = _CACHE.get(key)
+        if cached and now - cached[0] < CACHE_SECONDS:
+            return [dict(item) for item in cached[1]]
+        if _LAST_QUERY_AT is not None and now - _LAST_QUERY_AT < MIN_QUERY_SPACING_SECONDS:
+            raise GeocodingUnavailable("Geocoder request budget reached; retry shortly")
+        _LAST_QUERY_AT = now
     separator = "&" if "?" in endpoint else "?"
     url = endpoint + separator + urlencode({
         "q": query.strip(),
@@ -88,6 +105,9 @@ def geocode_location(query: str, *, endpoint: str, user_agent: str) -> list[dict
             raw = response.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
             raise GeocodingUnavailable("Geocoder response too large")
-        return normalize_geocoding_results(json.loads(raw.decode("utf-8")))
+        results = normalize_geocoding_results(json.loads(raw.decode("utf-8")))
+        with _LOCK:
+            _CACHE[key] = (time.monotonic(), [dict(item) for item in results])
+        return results
     except (OSError, TimeoutError, UnicodeError, ValueError) as exc:
         raise GeocodingUnavailable("Geocoder temporarily unavailable") from exc

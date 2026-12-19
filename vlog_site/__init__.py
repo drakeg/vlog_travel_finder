@@ -88,6 +88,8 @@ def create_app() -> Flask:
             "FILMING_OSM_USER_AGENT",
             "VlogTravelFinder-FilmingPlanner/1.0 (+https://github.com/drakeg/vlog_travel_finder)",
         ),
+        FILMING_GEOCODING_ENABLED=_env_bool("FILMING_GEOCODING_ENABLED", False),
+        FILMING_GEOCODING_URL=os.environ.get("FILMING_GEOCODING_URL", "").strip(),
     )
 
     _validate_production_config(app)

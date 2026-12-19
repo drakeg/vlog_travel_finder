@@ -108,6 +108,20 @@ Small dependency updates, documentation corrections, and urgent production fixes
 
 ## Future sprint record
 
+### Sprint 48 — Filming planner nearby discovery
+
+Status: Implementation complete; review/CI pending.
+
+Shipped in this increment:
+
+- authenticated, explicit-consent location geocoding through an operator-configured Nominatim-compatible endpoint;
+- bounded five-result geocoding, attribution, process cache and request guard;
+- coordinate handoff from selected geocoding results into separately initiated Overpass nearby discovery;
+- offline route, service, authorization, consent, attribution and cache regression coverage;
+- Docker/Compose configuration remains disabled by default and supports free provider operation.
+
+Deferred: deployment-wide shared gateway quotas and persistent user-owned filming plans.
+
 Add concise sprint closeouts below this heading as formal sprints complete.
 
 ### Sprint 1 — Trip planning usability

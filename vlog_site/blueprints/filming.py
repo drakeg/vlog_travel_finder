@@ -6,6 +6,7 @@ from ..access_control import require_feature
 from ..db import get_session
 from ..models import Category, Place
 from ..services.filming_places import OSMDiscoveryUnavailable, discover_osm_places
+from ..services.filming_geocoding import GeocodingUnavailable, geocode_location
 
 filming_bp = Blueprint("filming", __name__)
 
@@ -99,6 +100,30 @@ def discover_nearby():
         "suggestions": places,
         "limitations": "Distances are straight-line estimates; hours, access, weather and actual driving times are unverified.",
     })
+
+
+@filming_bp.get("/filming-planner/geocode")
+@require_feature("places")
+def geocode():
+    """Geocode only after an authenticated user explicitly opts in."""
+    if session.get("user_id") is None or session.get("anonymous_preview"):
+        return jsonify({"error": "Sign in to search an external geocoder.", "matches": []}), 401
+    if request.args.get("consent") != "1":
+        return jsonify({"error": "Confirm that you want to send this location to the configured provider.", "matches": []}), 400
+    if not current_app.config.get("FILMING_GEOCODING_ENABLED"):
+        return jsonify({"error": "External geocoding is disabled on this deployment.", "matches": []}), 503
+    try:
+        matches = geocode_location(
+            request.args.get("location", ""),
+            endpoint=current_app.config.get("FILMING_GEOCODING_URL", ""),
+            user_agent=current_app.config.get("FILMING_OSM_USER_AGENT", ""),
+        )
+    except ValueError:
+        return jsonify({"error": "Enter a location between 3 and 160 characters.", "matches": []}), 400
+    except GeocodingUnavailable:
+        return jsonify({"error": "Location search is unavailable. Use a saved place or coordinates.", "matches": []}), 503
+    return jsonify({"matches": matches, "source": "OpenStreetMap contributors",
+                    "limitations": "Confirm the selected result, access, hours and travel time independently."})
 
 
 @filming_bp.get("/filming-planner/resolve-location")
