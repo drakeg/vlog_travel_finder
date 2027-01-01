@@ -26,7 +26,7 @@ jobs:
 
       - name: Run Renovate
         if: env.RENOVATE_TOKEN != ''
-        uses: renovatebot/github-action@v48.0.3
+        uses: renovatebot/github-action@v48.0.4
         with:
           configurationFile: renovate.json
           token: ${{ env.RENOVATE_TOKEN }}
@@ -50,7 +50,7 @@ jobs:
 
       - name: Run Renovate
         if: env.RENOVATE_TOKEN != ''
-        uses: renovatebot/github-action@v48.0.3
+        uses: renovatebot/github-action@v48.0.4
         with:
           configurationFile: renovate.json
           token: ${{ env.RENOVATE_TOKEN }}
